@@ -1,0 +1,598 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WIRED // DATABASE TERMINAL v2.1</title>
+<script src="xlsx.full.min.js"></script>
+<style>
+  :root {
+    --bg: #050505;
+    --fg: #e6e6e6;
+    --dim: #666666;
+    --border: #ffffff;
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    background-color: var(--bg);
+    color: var(--fg);
+    font-family: 'Courier New', Courier, monospace;
+    font-size: 13px;
+    line-height: 1.4;
+    padding: 20px;
+    overflow-x: hidden;
+  }
+
+  body::after {
+    content: "";
+    position: fixed;
+    top: 0; left: 0; width: 100vw; height: 100vh;
+    background: repeating-linear-gradient(
+      0deg,
+      rgba(0, 0, 0, 0.25),
+      rgba(0, 0, 0, 0.25) 1px,
+      transparent 1px,
+      transparent 3px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  header {
+    border: 1px solid var(--border);
+    padding: 12px 16px;
+    margin-bottom: 16px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+  }
+
+  .sys-title {
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  .sys-sub {
+    color: var(--dim);
+    font-size: 11px;
+    margin-top: 4px;
+  }
+
+  .controls {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    align-items: center;
+  }
+
+  button {
+    background: var(--bg);
+    color: var(--fg);
+    border: 1px solid var(--border);
+    padding: 6px 12px;
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    transition: 0.1s;
+  }
+
+  button:hover {
+    background: var(--fg);
+    color: var(--bg);
+    font-weight: bold;
+  }
+
+  .status-bar {
+    border: 1px solid var(--dim);
+    padding: 6px 12px;
+    margin-bottom: 16px;
+    font-size: 12px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 8px;
+    color: var(--dim);
+  }
+
+  .status-bar span b {
+    color: var(--fg);
+  }
+
+  .table-wrapper {
+    width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--border);
+    max-height: 75vh;
+  }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    text-align: left;
+  }
+
+  thead {
+    position: sticky;
+    top: 0;
+    background: var(--bg);
+    z-index: 10;
+  }
+
+  th {
+    border-bottom: 1px solid var(--border);
+    border-right: 1px solid var(--dim);
+    padding: 8px;
+    vertical-align: top;
+    min-width: 160px;
+    background: #0d0d0d;
+  }
+
+  .col-name {
+    display: block;
+    font-weight: bold;
+    margin-bottom: 6px;
+    text-transform: uppercase;
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+
+  .filter-select, .filter-input {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--dim);
+    color: var(--fg);
+    padding: 4px 6px;
+    font-family: inherit;
+    font-size: 11px;
+    outline: none;
+    margin-bottom: 4px;
+  }
+
+  .filter-input {
+    margin-bottom: 0;
+  }
+
+  .filter-select:focus, .filter-input:focus {
+    border-color: var(--border);
+    background: #141414;
+  }
+
+  td {
+    border-bottom: 1px solid #262626;
+    border-right: 1px solid #262626;
+    padding: 6px 8px;
+    word-break: break-word;
+  }
+
+  td.col-second {
+    cursor: pointer;
+    text-decoration: underline dotted var(--dim);
+    font-weight: bold;
+  }
+
+  td.col-second:hover {
+    text-decoration: underline solid;
+  }
+
+  tbody tr:hover {
+    background-color: var(--fg);
+    color: var(--bg);
+  }
+
+  a.wired-link {
+    color: inherit;
+    text-decoration: underline;
+    font-weight: bold;
+  }
+
+  a.wired-link:hover {
+    opacity: 0.75;
+  }
+
+  .empty-msg {
+    padding: 30px;
+    text-align: center;
+    color: var(--dim);
+    letter-spacing: 1px;
+  }
+
+  .node-card {
+    position: fixed;
+    display: none;
+    width: 380px;
+    max-width: 90vw;
+    max-height: 80vh;
+    overflow-y: auto;
+    background: #080808;
+    border: 2px solid var(--border);
+    box-shadow: 6px 6px 0px rgba(255, 255, 255, 0.25);
+    z-index: 5000;
+    padding: 12px;
+  }
+
+  .node-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 8px;
+    margin-bottom: 10px;
+    font-weight: bold;
+    font-size: 12px;
+    letter-spacing: 1px;
+  }
+
+  .node-card-close {
+    padding: 2px 6px;
+    font-size: 11px;
+  }
+
+  .node-card-row {
+    margin-bottom: 8px;
+    padding-bottom: 6px;
+    border-bottom: 1px dashed #2b2b2b;
+  }
+
+  .node-card-row:last-child {
+    border-bottom: none;
+    margin-bottom: 0;
+  }
+
+  .node-card-label {
+    color: var(--dim);
+    font-size: 10px;
+    text-transform: uppercase;
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  .node-card-val {
+    color: var(--fg);
+    font-size: 12px;
+    word-break: break-word;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="sys-title">LAYER 07 // WIRED_NODE_DB</div>
+    <div class="sys-sub">PROTOCOL: REMOTE_XLSX_SYNC // CLICK COL_02 FOR NODE CARD</div>
+  </div>
+  <div class="controls">
+    <button id="resetFiltersBtn">[ СБРОСИТЬ ФИЛЬТРЫ ]</button>
+  </div>
+</header>
+
+<div class="status-bar">
+  <span>STATUS: <b id="sysStatus">CONNECTING TO WIRED // LOADING DATA.XLSX...</b></span>
+  <span>RECORDS: <b id="rowCount">0 / 0</b></span>
+</div>
+
+<div class="table-wrapper">
+  <table id="dataTable">
+    <thead id="tableHead"></thead>
+    <tbody id="tableBody"></tbody>
+  </table>
+</div>
+
+<div id="nodeCard" class="node-card">
+  <div class="node-card-header">
+    <span>// NODE_INSPECTOR</span>
+    <button id="closeCardBtn" class="node-card-close">[ X ]</button>
+  </div>
+  <div id="nodeCardContent"></div>
+</div>
+
+<script>
+  const EXCEL_FILE_URL = 'data.xlsx';
+
+  let currentHeaders = [];
+  let currentRows = [];
+
+  const tableHead = document.getElementById('tableHead');
+  const tableBody = document.getElementById('tableBody');
+  const resetFiltersBtn = document.getElementById('resetFiltersBtn');
+  const sysStatus = document.getElementById('sysStatus');
+  const rowCount = document.getElementById('rowCount');
+
+  const nodeCard = document.getElementById('nodeCard');
+  const nodeCardContent = document.getElementById('nodeCardContent');
+  const closeCardBtn = document.getElementById('closeCardBtn');
+
+  async function init() {
+    if (typeof XLSX === 'undefined') {
+      sysStatus.textContent = 'ERROR // XLSX.FULL.MIN.JS NOT FOUND';
+      return;
+    }
+
+    try {
+      // Добавляем ?v=Date.now(), чтобы браузеры пользователей всегда брали свежий файл без старого кэша
+      const response = await fetch(EXCEL_FILE_URL + '?v=' + Date.now());
+      if (!response.ok) {
+        throw new Error('HTTP ' + response.status);
+      }
+
+      const arrayBuffer = await response.arrayBuffer();
+      const data = new Uint8Array(arrayBuffer);
+      const workbook = XLSX.read(data, { type: 'array' });
+
+      const firstSheetName = workbook.SheetNames[0];
+      const worksheet = workbook.Sheets[firstSheetName];
+      const jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, defval: '' });
+
+      if (jsonData.length < 1) {
+        sysStatus.textContent = 'ERROR // DATA.XLSX IS EMPTY';
+        return;
+      }
+
+      const headers = jsonData[0].map(h => String(h).trim());
+      const rows = jsonData.slice(1).filter(r => r.some(cell => String(cell).trim() !== ''));
+
+      loadTableData(headers, rows, 'SYNCED // DATA.XLSX ONLINE');
+    } catch (err) {
+      sysStatus.textContent = 'OFFLINE OR MISSING DATA.XLSX (' + err.message + ')';
+      console.error(err);
+    }
+  }
+
+  function formatCellContent(rawValue, container) {
+    const text = rawValue !== undefined && rawValue !== null ? String(rawValue) : '';
+    if (!text) return;
+
+    const tokenRegex = /((?:https?:\/\/|www\.)[^\s<>"']+|(?:\+7|8)[\s\-()]*(?:\d[\s\-()]*){10})/gi;
+    let lastIndex = 0;
+    let match;
+
+    while ((match = tokenRegex.exec(text)) !== null) {
+      if (match.index > lastIndex) {
+        container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      }
+
+      const token = match[0];
+      const a = document.createElement('a');
+      a.className = 'wired-link';
+      a.textContent = token;
+      a.addEventListener('click', (e) => e.stopPropagation());
+
+      if (/^(https?:\/\/|www\.)/i.test(token)) {
+        a.href = token.startsWith('http') ? token : 'https://' + token;
+        a.target = '_blank';
+        a.rel = 'noopener noreferrer';
+      } else {
+        const cleanPhone = token.replace(/[^\d+]/g, '');
+        a.href = 'tel:' + cleanPhone;
+      }
+
+      container.appendChild(a);
+      lastIndex = tokenRegex.lastIndex;
+    }
+
+    if (lastIndex < text.length) {
+      container.appendChild(document.createTextNode(text.slice(lastIndex)));
+    }
+  }
+
+  function loadTableData(headers, rows, statusText) {
+    currentHeaders = headers;
+    currentRows = rows;
+    sysStatus.textContent = statusText;
+    hideNodeCard();
+
+    tableHead.innerHTML = '';
+    const tr = document.createElement('tr');
+
+    headers.forEach((headerText, colIndex) => {
+      const th = document.createElement('th');
+
+      const title = document.createElement('span');
+      title.className = 'col-name';
+      title.textContent = headerText || `COL_${colIndex + 1}`;
+
+      const select = document.createElement('select');
+      select.className = 'filter-select';
+      select.dataset.col = colIndex;
+
+      const defaultOpt = document.createElement('option');
+      defaultOpt.value = '';
+      defaultOpt.textContent = '-- Все значения --';
+      select.appendChild(defaultOpt);
+
+      const uniqueValues = Array.from(new Set(
+        rows
+          .map(r => (r[colIndex] !== undefined && r[colIndex] !== null ? String(r[colIndex]).trim() : ''))
+          .filter(v => v !== '')
+      )).sort((a, b) => a.localeCompare(b, 'ru'));
+
+      uniqueValues.forEach(val => {
+        const opt = document.createElement('option');
+        opt.value = val;
+opt.textContent = val.length > 35 ? val.slice(0, 35) + '...' : val;
+        select.appendChild(opt);
+      });
+
+      select.addEventListener('change', applyFilters);
+
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.className = 'filter-input';
+      input.placeholder = 'Поиск по слову...';
+      input.dataset.col = colIndex;
+      input.addEventListener('input', applyFilters);
+
+      th.appendChild(title);
+      th.appendChild(select);
+      th.appendChild(input);
+      tr.appendChild(th);
+    });
+
+    tableHead.appendChild(tr);
+    renderRows(currentRows);
+  }
+
+  function renderRows(rowsToRender) {
+    tableBody.innerHTML = '';
+    rowCount.textContent = `${rowsToRender.length} / ${currentRows.length}`;
+
+    if (rowsToRender.length === 0) {
+      const tr = document.createElement('tr');
+      const td = document.createElement('td');
+      td.colSpan = currentHeaders.length || 1;
+      td.className = 'empty-msg';
+      td.textContent = '[ NO MATCHING SIGNALS FOUND IN WIRED ]';
+      tr.appendChild(td);
+      tableBody.appendChild(tr);
+      return;
+    }
+
+    const fragment = document.createDocumentFragment();
+    rowsToRender.forEach(row => {
+      const tr = document.createElement('tr');
+      for (let i = 0; i < currentHeaders.length; i++) {
+        const td = document.createElement('td');
+        formatCellContent(row[i], td);
+
+        if (i === 1) {
+          td.classList.add('col-second');
+          td.title = 'Нажмите, чтобы открыть карточку записи';
+          td.addEventListener('click', (e) => {
+            e.stopPropagation();
+            showNodeCard(row, e.clientX, e.clientY);
+          });
+        }
+
+        tr.appendChild(td);
+      }
+      fragment.appendChild(tr);
+    });
+    tableBody.appendChild(fragment);
+  }
+
+  function showNodeCard(row, clickX, clickY) {
+    nodeCardContent.innerHTML = '';
+
+    currentHeaders.forEach((header, idx) => {
+      const rowDiv = document.createElement('div');
+      rowDiv.className = 'node-card-row';
+
+      const label = document.createElement('span');
+      label.className = 'node-card-label';
+      label.textContent = header || `COL_${idx + 1}`;
+
+      const val = document.createElement('div');
+      val.className = 'node-card-val';
+      const cellData = row[idx] !== undefined && row[idx] !== null && String(row[idx]).trim() !== ''
+        ? row[idx]
+        : '—';
+      formatCellContent(cellData, val);
+
+      rowDiv.appendChild(label);
+      rowDiv.appendChild(val);
+      nodeCardContent.appendChild(rowDiv);
+    });
+
+    nodeCard.style.display = 'block';
+
+    const cardRect = nodeCard.getBoundingClientRect();
+    const offset = 14;
+    let leftPos = clickX + offset;
+    let topPos = clickY;
+
+    if (leftPos + cardRect.width > window.innerWidth - 10) {
+      leftPos = Math.max(10, clickX - cardRect.width - offset);
+    }
+    if (topPos + cardRect.height > window.innerHeight - 10) {
+      topPos = Math.max(10, window.innerHeight - cardRect.height - 10);
+    }
+
+    nodeCard.style.left = leftPos + 'px';
+    nodeCard.style.top = topPos + 'px';
+  }
+
+  function hideNodeCard() {
+    nodeCard.style.display = 'none';
+  }
+
+  closeCardBtn.addEventListener('click', hideNodeCard);
+
+  document.addEventListener('click', (e) => {
+    if (nodeCard.style.display === 'block' && !nodeCard.contains(e.target)) {
+      hideNodeCard();
+    }
+  });
+
+  function applyFilters() {
+    const textInputs = document.querySelectorAll('.filter-input');
+    const selectInputs = document.querySelectorAll('.filter-select');
+
+    const textFilters = [];
+    textInputs.forEach(input => {
+      const val = input.value.trim().toLowerCase();
+      if (val !== '') {
+        textFilters.push({
+          colIndex: parseInt(input.dataset.col, 10),
+          query: val
+        });
+      }
+    });
+
+    const selectFilters = [];
+    selectInputs.forEach(select => {
+      const val = select.value;
+      if (val !== '') {
+        selectFilters.push({
+          colIndex: parseInt(select.dataset.col, 10),
+          exactVal: val
+        });
+      }
+    });
+
+    if (textFilters.length === 0 && selectFilters.length === 0) {
+      renderRows(currentRows);
+      return;
+    }
+
+    const filtered = currentRows.filter(row => {
+      const matchesSelect = selectFilters.every(f => {
+        const cellValue = row[f.colIndex] !== undefined && row[f.colIndex] !== null
+          ? String(row[f.colIndex]).trim()
+          : '';
+        return cellValue === f.exactVal;
+      });
+
+      const matchesText = textFilters.every(f => {
+        const cellValue = row[f.colIndex] !== undefined && row[f.colIndex] !== null
+          ? String(row[f.colIndex]).toLowerCase()
+          : '';
+        return cellValue.includes(f.query);
+      });
+
+      return matchesSelect && matchesText;
+    });
+
+    renderRows(filtered);
+  }
+
+  resetFiltersBtn.addEventListener('click', () => {
+    document.querySelectorAll('.filter-input').forEach(input => input.value = '');
+    document.querySelectorAll('.filter-select').forEach(select => select.value = '');
+    renderRows(currentRows);
+  });
+
+  init();
+</script>
+</body>
+</html>
